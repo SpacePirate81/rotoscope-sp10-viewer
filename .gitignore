@@ -1,0 +1,7 @@
+# Synthetic media is produced in CI and uploaded as the Pages artifact.
+spikes/sp10-viewer/site/media/frames/
+spikes/sp10-viewer/site/media/masks/
+spikes/sp10-viewer/site/media/sources/
+spikes/sp10-viewer/site/media/proxy_a/
+spikes/sp10-viewer/site/media/proxy_b/
+spikes/sp10-viewer/work/

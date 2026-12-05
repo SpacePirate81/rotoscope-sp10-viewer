@@ -1,0 +1,12 @@
+{
+  "ref_short": 1080,
+  "block": 80,
+  "gap": 20,
+  "pad": 40,
+  "cols": 9,
+  "rows": 2,
+  "sample_frac": 0.12,
+  "min_ref_delta": 40,
+  "frame_origin": "top",
+  "mask_origin": "bottom"
+}

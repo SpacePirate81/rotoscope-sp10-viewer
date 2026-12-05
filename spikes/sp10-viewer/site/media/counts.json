@@ -1,0 +1,46 @@
+{
+  "spike": "SP10",
+  "version_stamp": "SP10 7347a6f 2026-12-04 22:50 UTC",
+  "clips": {
+    "T0L": {
+      "source_frames": 300,
+      "normalized_frames": 300,
+      "proxy_a_frames": 300,
+      "proxy_b_frames": 300,
+      "jpeg_count": 300,
+      "mask_count": 300,
+      "result": "PASS",
+      "note": ""
+    },
+    "T0P": {
+      "source_frames": 300,
+      "normalized_frames": 300,
+      "proxy_a_frames": 300,
+      "proxy_b_frames": 300,
+      "jpeg_count": 300,
+      "mask_count": 300,
+      "result": "PASS",
+      "note": ""
+    },
+    "T0V": {
+      "source_frames": 300,
+      "normalized_frames": 300,
+      "proxy_a_frames": 300,
+      "proxy_b_frames": 300,
+      "jpeg_count": 300,
+      "mask_count": 300,
+      "result": "PASS",
+      "note": "Variable frame rate was converted with fps=6000/203, the average of the source durations. Even frames are 30 ms and odd frames are 37 ms, except frames 50, 100, 150, 200 and 250, which are 50 ms. The MP4 muxer wrote the last sample as 1 ms; the script restored that sample to its planned duration and ffprobe then matched every duration. The normalized count may differ from the source count because constant frame rate conversion can add or drop frames. This run has source 300 and normalized 300. frame_map.json has one entry for every normalized frame."
+    },
+    "T0H": {
+      "source_frames": 300,
+      "normalized_frames": 300,
+      "proxy_a_frames": 300,
+      "proxy_b_frames": 300,
+      "jpeg_count": 300,
+      "mask_count": 300,
+      "result": "PASS",
+      "note": ""
+    }
+  }
+}

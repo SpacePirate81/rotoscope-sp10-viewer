@@ -1,0 +1,38 @@
+{
+  "source_repo": "SpacePirate81/Rotoscope",
+  "source_branch": "main",
+  "source_path": "spikes/sp10-viewer/site/media/manifest.json",
+  "source_blob_sha": "04b11d2b43f95833ac81192e9c4bdce2a4ecc4f7",
+  "source_version_stamp": "SP10 7347a6f 2026-12-04 22:50 UTC",
+  "note": "Per-clip byte totals from the original Rotoscope media manifest. Generated clips are not byte-identical to those originals. The live version stamp is this repository's commit, not 7347a6f.",
+  "clips": {
+    "T0L": {
+      "source_bytes": 84875,
+      "proxy_a_bytes": 435191,
+      "proxy_b_bytes": 91279,
+      "frames_bytes": 5023923,
+      "masks_bytes": 1468589
+    },
+    "T0P": {
+      "source_bytes": 78373,
+      "proxy_a_bytes": 419817,
+      "proxy_b_bytes": 86024,
+      "frames_bytes": 5027345,
+      "masks_bytes": 1458948
+    },
+    "T0V": {
+      "source_bytes": 87918,
+      "proxy_a_bytes": 435116,
+      "proxy_b_bytes": 89019,
+      "frames_bytes": 5026054,
+      "masks_bytes": 1468589
+    },
+    "T0H": {
+      "source_bytes": 129596,
+      "proxy_a_bytes": 430735,
+      "proxy_b_bytes": 89323,
+      "frames_bytes": 5026076,
+      "masks_bytes": 1468589
+    }
+  }
+}

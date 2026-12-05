@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SP10 viewer</title>
+  <style>
+    body { font-family: sans-serif; margin: 12px; }
+    canvas#view { width: 100%; height: auto; }
+    video#decoder { width: 240px; height: auto; }
+    #errors { border: 1px solid; padding: 8px; margin-top: 12px; }
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid; padding: 4px; text-align: left; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <p id="stamp">Loading the version stamp.</p>
+  <p id="device">Loading device numbers.</p>
+  <p>PASS and FAIL are words. If a step fails, run it again.</p>
+  <p>
+    <label>Clip
+      <select id="clip">
+        <option>T0L</option>
+        <option>T0P</option>
+        <option>T0V</option>
+        <option>T0H</option>
+      </select>
+    </label>
+    <label>Method
+      <select id="method">
+        <option value="A">A (proxy all-intra)</option>
+        <option value="B">B (proxy GOP 30)</option>
+        <option value="C">C (frame images)</option>
+      </select>
+    </label>
+    <label>Seed <input id="seed" type="number" value="12345"></label>
+    <button id="run20" type="button">Run 20 random</button>
+  </p>
+  <p>
+    <button id="prev" type="button">Prev frame</button>
+    <button id="next" type="button">Next frame</button>
+    <label>Jump to <input id="jump" type="number" min="0" value="0"></label>
+    <button id="jumpBtn" type="button">Jump</button>
+  </p>
+  <p>
+    <label>Scrub
+      <input id="scrub" type="range" min="0" max="0" value="0">
+    </label>
+  </p>
+  <p id="live">requested -, shown -, mask -</p>
+  <p id="status">Loading.</p>
+  <canvas id="view" width="320" height="180"></canvas>
+  <p>Decoder for methods A and B. The canvas above is the viewer.</p>
+  <video id="decoder" preload="auto" muted playsinline></video>
+  <p id="summary">No run yet.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>requested</th>
+        <th>frame code</th>
+        <th>mask code</th>
+        <th>mediaTime frame</th>
+        <th>ms</th>
+        <th>result</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p><button id="copy" type="button">Copy results</button></p>
+  <pre id="resultsJson"></pre>
+  <div id="errors">
+    <p id="errorsHeader">Errors (0)</p>
+    <div id="errorsBody">None.</div>
+  </div>
+  <script src="sp10.js"></script>
+  <noscript><p>This page needs JavaScript. Nothing ran.</p></noscript>
+</body>
+</html>
