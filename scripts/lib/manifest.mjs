@@ -43,6 +43,17 @@ const OPEN_FLAGS = {
     'CONFLICT — OPEN: B1095 flight 9 date. Wikipedia row: Dec 6, 2026 (planned). SpaceX launches page and a fleet list: Dec 7, 2026. The flown count of 8 is not in dispute.',
 }
 
+/** B1095's open flag is only about a planned 9th flight while the flown count is still 8. */
+export function openFlag(sn, flightCount) {
+  if (sn === 'B1095' && flightCount !== 8) return ''
+  return OPEN_FLAGS[sn] ?? ''
+}
+
+export function pendingNeedsFlagRefresh(pending) {
+  if (!pending?.boosters?.length) return false
+  return pending.boosters.some((row) => row.flag && openFlag(row.sn, row.flights) !== row.flag)
+}
+
 const DIFF_FIELDS = ['vers', 'status', 'description', 'flights', 'first', 'last', 'fh', 'flag']
 
 function decodeEntities(value) {
@@ -525,7 +536,7 @@ export function parseBoostersFromHtml(html, meta) {
       first: firstFlight?.iso || (record.test ? dateText : ''),
       last: lastFlight?.iso || '',
       fh: fhRole(flights, planned),
-      flag: OPEN_FLAGS[group.sn] ?? '',
+      flag: openFlag(group.sn, flights.length),
       sort,
       claimed: record.claimed,
     })
@@ -597,7 +608,10 @@ export async function runHourly(io) {
   const accepted = await io.readAccepted()
   const lastSeen = state?.lastSeenRevId || accepted?.wikipediaRevId || null
   if (lastSeen && revId === String(lastSeen)) {
-    return { exitCode: 0, action: 'unchanged', wrote: [] }
+    const pending = io.readPending ? await io.readPending() : null
+    if (!pendingNeedsFlagRefresh(pending)) {
+      return { exitCode: 0, action: 'unchanged', wrote: [] }
+    }
   }
 
   const html = await io.fetchParseHtml(revId)

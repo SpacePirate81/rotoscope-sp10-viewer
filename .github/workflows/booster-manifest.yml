@@ -1,8 +1,11 @@
 # Falcon 9 booster manifest.
-# Hourly: commit only when the Wikipedia revision changed and booster rows differ.
-# That commit writes pending JSON and the row diff. It never writes accepted JSON.
-# Accept is workflow_dispatch with gate=accept (Sprucc). See the commit step.
-# No secrets. MediaWiki is queried anonymously with a descriptive User-Agent.
+# Hourly: commit a pending diff only when Wikipedia rows change. Never writes accepted JSON.
+# Accept: Sprucc commits mission-control-site/data/boosters-accept.request
+#   {"toRevId":"<pending toRevId>"}
+# A push of that file runs accept only when toRevId matches the pending diff.
+# The accept commit is pushed with GITHUB_TOKEN, which does not start pages.yml,
+# so this workflow deploys Pages itself after a successful accept.
+# workflow_dispatch gate=accept remains as an extra and uses the same request file.
 name: Booster manifest
 
 on:
@@ -13,6 +16,9 @@ on:
       - main
     paths:
       - .github/workflows/booster-manifest.yml
+      - scripts/lib/manifest.mjs
+      - scripts/accept-request.mjs
+      - mission-control-site/data/boosters-accept.request
   workflow_dispatch:
     inputs:
       gate:
@@ -26,10 +32,14 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   boosters:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    outputs:
+      accepted: ${{ steps.accept.outcome }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,9 +49,24 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Choose hourly or accept
+        id: gate
+        run: |
+          mode=hourly
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.gate }}" = "accept" ]; then
+            mode=accept
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            before="${{ github.event.before }}"
+            if git diff --name-only "$before" "${{ github.sha }}" | grep -qx 'mission-control-site/data/boosters-accept.request'; then
+              mode=accept
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "Gate mode: $mode"
+
       - name: Hourly Wikipedia check
         id: hourly
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.gate == 'hourly'
+        if: steps.gate.outputs.mode == 'hourly'
         env:
           BOOSTER_DATA_DIR: mission-control-site/data
         run: |
@@ -51,17 +76,20 @@ jobs:
           echo "Hourly action: $action"
 
       - name: Accept pending manifest
-        if: github.event.inputs.gate == 'accept'
+        id: accept
+        if: steps.gate.outputs.mode == 'accept'
         env:
           BOOSTER_DATA_DIR: mission-control-site/data
-        run: node scripts/accept.mjs
+        run: node scripts/accept-request.mjs --apply
 
       - name: Commit data updates
+        id: commit
         env:
-          GATE: ${{ github.event.inputs.gate }}
+          MODE: ${{ steps.gate.outputs.mode }}
           ACTION: ${{ steps.hourly.outputs.action }}
         run: |
-          if [ "$GATE" = "accept" ]; then
+          if [ "$MODE" = "accept" ]; then
+            git rm -f mission-control-site/data/boosters-accept.request
             git add mission-control-site/data/boosters-accepted.json mission-control-site/data/boosters-accept-log.json
           elif [ "$ACTION" = "pending" ]; then
             git add \
@@ -70,17 +98,80 @@ jobs:
               mission-control-site/data/boosters-state.json
           else
             echo "No row diff. No commit."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if git diff --cached --quiet; then
             echo "No data commit."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ "$GATE" = "accept" ]; then
+          if [ "$MODE" = "accept" ]; then
             git commit -m "Accept Falcon 9 booster manifest"
           else
             git commit -m "Record pending Falcon 9 booster diff"
           fi
           git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install ffmpeg
+        if: steps.accept.outcome == 'success'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Set up Python
+        if: steps.accept.outcome == 'success'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install NumPy and Pillow
+        if: steps.accept.outcome == 'success'
+        run: python -m pip install numpy==1.26.4 Pillow==13.0.0
+
+      - name: Generate synthetic clips
+        if: steps.accept.outcome == 'success'
+        run: python spikes/sp10-viewer/make_clips.py
+
+      - name: Verify media
+        if: steps.accept.outcome == 'success'
+        run: python spikes/sp10-viewer/verify_media.py
+
+      - name: Stage Mission Control site
+        if: steps.accept.outcome == 'success'
+        run: |
+          src=mission-control-site
+          dest=spikes/sp10-viewer/site/mission-control
+          mkdir -p "$dest/data" "$dest/fonts"
+          cp -a "$src/index.html" "$dest/index.html"
+          cp -a "$src/data/"*.json "$dest/data/"
+          cp -a "$src/fonts/"*.woff2 "$dest/fonts/"
+          echo "Mission Control files staged for Pages:"
+          find "$dest" -type f -printf '%s %p\n' | sort
+
+      - name: Configure GitHub Pages
+        if: steps.accept.outcome == 'success'
+        uses: actions/configure-pages@v6
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        if: steps.accept.outcome == 'success'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: spikes/sp10-viewer/site
+
+  deploy:
+    needs: boosters
+    if: needs.boosters.outputs.accepted == 'success'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

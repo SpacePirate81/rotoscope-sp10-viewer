@@ -51,6 +51,7 @@ export async function createHourlyIo(dataDir) {
     },
     readState: () => readJson(paths.state),
     readAccepted: () => readJson(paths.accepted),
+    readPending: () => readJson(paths.pending),
     writeState: (value) => writeJson(paths.state, value),
     writePending: (value) => writeJson(paths.pending, value),
     writeDiff: (value) => writeJson(paths.diff, value),
