@@ -36,6 +36,7 @@ on:
 
 permissions:
   contents: write
+  issues: read
   pages: write
   id-token: write
 
@@ -85,11 +86,18 @@ jobs:
         if: steps.gate.outputs.mode == 'hourly'
         env:
           BOOSTER_DATA_DIR: mission-control-site/data
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node scripts/hullscale-accept.mjs --apply | tee /tmp/hull.json
-          action=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('/tmp/hull.json','utf8')).action||'')")
+          if ! node scripts/hullscale-accept.mjs --apply | tee /tmp/hull.json; then
+            echo '{"action":"skip","reason":"HullScale read failed"}' > /tmp/hull.json
+          fi
+          if ! node -e "JSON.parse(require('fs').readFileSync('/tmp/hull.json','utf8'))" >/dev/null 2>&1; then
+            echo '{"action":"skip","reason":"HullScale read failed"}' > /tmp/hull.json
+          fi
+          action=$(node -e "const row=JSON.parse(require('fs').readFileSync('/tmp/hull.json','utf8')); process.stdout.write(row.action||'skip')")
+          reason=$(node -e "const row=JSON.parse(require('fs').readFileSync('/tmp/hull.json','utf8')); process.stdout.write(row.reason||'')")
           echo "action=$action" >> "$GITHUB_OUTPUT"
-          echo "HullScale action: $action"
+          echo "HullScale action: $action: $reason"
 
       - name: Accept pending manifest
         id: accept

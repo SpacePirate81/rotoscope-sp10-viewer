@@ -1,6 +1,7 @@
 /**
  * Accept signal from the public HullScale issue titled "booster-accept".
- * No token. The newest comment by SpacePirate81 must be exactly:
+ * Uses GITHUB_TOKEN when the workflow provides it. A read failure is a skip.
+ * The newest comment by SpacePirate81 must be exactly:
  *   ACCEPT toRevId=<pending toRevId>
  * Other authors are ignored. An already-accepted revision is left alone.
  *
@@ -42,14 +43,23 @@ export function decideAccept({ pendingRev, acceptedRev, commentBody }) {
   return { action: 'accept', toRevId: pending }
 }
 
+function apiHeaders() {
+  const headers = {
+    accept: 'application/vnd.github+json',
+    'user-agent': 'rotoscope-booster-accept',
+    'x-github-api-version': '2022-11-28',
+  }
+  if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`
+  return headers
+}
+
 async function publicJson(url) {
-  const response = await fetch(url, {
-    headers: {
-      accept: 'application/vnd.github+json',
-      'user-agent': 'rotoscope-booster-accept',
-    },
-  })
-  if (!response.ok) throw new Error(`HullScale read failed: HTTP ${response.status}`)
+  const response = await fetch(url, { headers: apiHeaders() })
+  if (!response.ok) {
+    const error = new Error(`HullScale read failed: HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
   return response.json()
 }
 
@@ -78,7 +88,20 @@ async function main() {
   const paths = dataPaths(dataDir)
   const pending = await readJson(paths.diff)
   const accepted = await readJson(paths.accepted)
-  const signal = await readHullScaleSignal()
+  let signal
+  try {
+    signal = await readHullScaleSignal()
+  } catch (error) {
+    process.stdout.write(
+      `${JSON.stringify({
+        action: 'skip',
+        reason: error instanceof Error ? error.message : 'HullScale read failed',
+        issue: null,
+        issueUrl: null,
+      })}\n`,
+    )
+    return
+  }
   const decision = decideAccept({
     pendingRev: pending?.toRevId,
     acceptedRev: accepted?.wikipediaRevId,
