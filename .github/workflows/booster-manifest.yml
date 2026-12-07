@@ -1,11 +1,13 @@
 # Falcon 9 booster manifest.
-# Hourly: commit a pending diff only when Wikipedia rows change. Never writes accepted JSON.
-# Accept: Sprucc commits mission-control-site/data/boosters-accept.request
+# Hourly: commit a pending diff only when Wikipedia rows change.
+# It also reads the public HullScale issue titled booster-accept (label booster-accept).
+# Accept when the newest comment by SpacePirate81 is exactly:
+#   ACCEPT toRevId=<pending toRevId>
+# Other authors are ignored. An already-accepted revision is not accepted again.
+# The request file still works: commit mission-control-site/data/boosters-accept.request
 #   {"toRevId":"<pending toRevId>"}
-# A push of that file runs accept only when toRevId matches the pending diff.
-# The accept commit is pushed with GITHUB_TOKEN, which does not start pages.yml,
-# so this workflow deploys Pages itself after a successful accept.
-# workflow_dispatch gate=accept remains as an extra and uses the same request file.
+# Accept commits are pushed with GITHUB_TOKEN, which does not start pages.yml,
+# so this workflow deploys Pages itself after an accept.
 name: Booster manifest
 
 on:
@@ -18,6 +20,7 @@ on:
       - .github/workflows/booster-manifest.yml
       - scripts/lib/manifest.mjs
       - scripts/accept-request.mjs
+      - scripts/hullscale-accept.mjs
       - mission-control-site/data/boosters-accept.request
   workflow_dispatch:
     inputs:
@@ -39,7 +42,7 @@ jobs:
   boosters:
     runs-on: ubuntu-24.04
     outputs:
-      accepted: ${{ steps.accept.outcome }}
+      accepted: ${{ steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -76,22 +79,43 @@ jobs:
           echo "action=$action" >> "$GITHUB_OUTPUT"
           echo "Hourly action: $action"
 
+      - name: Accept from HullScale comment
+        id: hull
+        if: steps.gate.outputs.mode == 'hourly'
+        env:
+          BOOSTER_DATA_DIR: mission-control-site/data
+        run: |
+          node scripts/hullscale-accept.mjs --apply | tee /tmp/hull.json
+          action=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('/tmp/hull.json','utf8')).action||'')")
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          echo "HullScale action: $action"
+
       - name: Accept pending manifest
         id: accept
         if: steps.gate.outputs.mode == 'accept'
         env:
           BOOSTER_DATA_DIR: mission-control-site/data
-        run: node scripts/accept-request.mjs --apply
+        run: |
+          node scripts/accept-request.mjs --apply | tee /tmp/accept.json
+          applied=$(node -e "const row=JSON.parse(require('fs').readFileSync('/tmp/accept.json','utf8')); process.stdout.write(row.applied?'true':'false')")
+          echo "applied=$applied" >> "$GITHUB_OUTPUT"
+          echo "Request-file applied: $applied"
 
       - name: Commit data updates
         id: commit
         env:
-          MODE: ${{ steps.gate.outputs.mode }}
           ACTION: ${{ steps.hourly.outputs.action }}
+          APPLIED: ${{ steps.accept.outputs.applied }}
+          HULL: ${{ steps.hull.outputs.action }}
         run: |
-          if [ "$MODE" = "accept" ]; then
-            git rm -f mission-control-site/data/boosters-accept.request
-            git add mission-control-site/data/boosters-accepted.json mission-control-site/data/boosters-accept-log.json
+          if [ "$APPLIED" = "true" ] || [ "$HULL" = "accept" ]; then
+            git rm -f mission-control-site/data/boosters-accept.request || true
+            git add \
+              mission-control-site/data/boosters-accepted.json \
+              mission-control-site/data/boosters-accept-log.json \
+              mission-control-site/data/boosters-pending.json \
+              mission-control-site/data/boosters-pending.diff.json \
+              mission-control-site/data/boosters-state.json
           elif [ "$ACTION" = "pending" ]; then
             git add \
               mission-control-site/data/boosters-pending.json \
@@ -109,7 +133,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ "$MODE" = "accept" ]; then
+          if [ "$APPLIED" = "true" ] || [ "$HULL" = "accept" ]; then
             git commit -m "Accept Falcon 9 booster manifest"
           else
             git commit -m "Record pending Falcon 9 booster diff"
@@ -118,31 +142,31 @@ jobs:
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       - name: Install ffmpeg
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
       - name: Set up Python
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install NumPy and Pillow
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         run: python -m pip install numpy==1.26.4 Pillow==13.0.0
 
       - name: Generate synthetic clips
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         run: python spikes/sp10-viewer/make_clips.py
 
       - name: Verify media
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         run: python spikes/sp10-viewer/verify_media.py
 
       - name: Stage Mission Control site
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         run: |
           src=mission-control-site
           dest=spikes/sp10-viewer/site/mission-control
@@ -154,20 +178,20 @@ jobs:
           find "$dest" -type f -printf '%s %p\n' | sort
 
       - name: Configure GitHub Pages
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         uses: actions/configure-pages@v6
         with:
           enablement: true
 
       - name: Upload Pages artifact
-        if: steps.accept.outcome == 'success'
+        if: steps.accept.outputs.applied == 'true' || steps.hull.outputs.action == 'accept'
         uses: actions/upload-pages-artifact@v5
         with:
           path: spikes/sp10-viewer/site
 
   deploy:
     needs: boosters
-    if: needs.boosters.outputs.accepted == 'success'
+    if: needs.boosters.outputs.accepted == 'true'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
