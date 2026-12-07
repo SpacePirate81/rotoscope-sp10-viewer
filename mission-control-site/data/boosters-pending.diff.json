@@ -1,7 +1,29 @@
 {
   "fromRevId": "1389993007",
-  "toRevId": "1389993007",
-  "generatedAt": "2026-12-07T00:00:00Z",
-  "changes": [],
-  "note": "Dec 7 seed accepted from Wikipedia revision 1389993007. No open row changes."
+  "toRevId": "1390115682",
+  "generatedAt": "2026-12-07T20:39:56.593Z",
+  "changes": [
+    {
+      "sn": "B1095",
+      "kind": "changed",
+      "fields": {
+        "status": {
+          "from": "Active, launch assigned",
+          "to": "Active"
+        },
+        "description": {
+          "from": "8 flights, last USSF-432, Nov 7, OCISLY",
+          "to": "9 flights, last OneWeb #21, Dec 7, LZ-4"
+        },
+        "flights": {
+          "from": 8,
+          "to": 9
+        },
+        "last": {
+          "from": "2026-11-07",
+          "to": "2026-12-07"
+        }
+      }
+    }
+  ]
 }
