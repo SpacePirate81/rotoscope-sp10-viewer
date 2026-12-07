@@ -41,6 +41,17 @@ jobs:
       - name: Verify media
         run: python spikes/sp10-viewer/verify_media.py
 
+      - name: Stage Mission Control site
+        run: |
+          src=mission-control-site
+          dest=spikes/sp10-viewer/site/mission-control
+          mkdir -p "$dest/data" "$dest/fonts"
+          cp -a "$src/index.html" "$dest/index.html"
+          cp -a "$src/data/"*.json "$dest/data/"
+          cp -a "$src/fonts/"*.woff2 "$dest/fonts/"
+          echo "Mission Control files staged for Pages:"
+          find "$dest" -type f -printf '%s %p\n' | sort
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
         with:
