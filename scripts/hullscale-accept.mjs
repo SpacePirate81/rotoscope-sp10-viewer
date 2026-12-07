@@ -16,7 +16,6 @@ import { runAccept } from './lib/manifest.mjs'
 const ISSUE_OWNER = 'SpacePirate81'
 const ISSUE_REPO = 'HullScale'
 const ISSUE_TITLE = 'booster-accept'
-const ISSUE_LABEL = 'booster-accept'
 const ACCEPT_AUTHOR = 'SpacePirate81'
 
 export function acceptCommand(revId) {
@@ -56,7 +55,7 @@ async function publicJson(url) {
 
 export async function readHullScaleSignal() {
   const listed = await publicJson(
-    `https://api.github.com/repos/${ISSUE_OWNER}/${ISSUE_REPO}/issues?state=open&labels=${ISSUE_LABEL}&per_page=20`,
+    `https://api.github.com/repos/${ISSUE_OWNER}/${ISSUE_REPO}/issues?state=open&per_page=100`,
   )
   const issue = (Array.isArray(listed) ? listed : []).find(
     (item) => item.title === ISSUE_TITLE && !item.pull_request,
