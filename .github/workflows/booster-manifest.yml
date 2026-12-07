@@ -8,6 +8,11 @@ name: Booster manifest
 on:
   schedule:
     - cron: '17 * * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/booster-manifest.yml
   workflow_dispatch:
     inputs:
       gate:
@@ -36,7 +41,7 @@ jobs:
 
       - name: Hourly Wikipedia check
         id: hourly
-        if: github.event_name == 'schedule' || github.event.inputs.gate == 'hourly'
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.gate == 'hourly'
         env:
           BOOSTER_DATA_DIR: mission-control-site/data
         run: |
