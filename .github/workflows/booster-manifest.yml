@@ -8,6 +8,7 @@
 #   {"toRevId":"<pending toRevId>"}
 # Accept commits are pushed with GITHUB_TOKEN, which does not start pages.yml,
 # so this workflow deploys Pages itself after an accept.
+# A commit that only adds boosters-accept.request does not start pages.yml.
 name: Booster manifest
 
 on:
