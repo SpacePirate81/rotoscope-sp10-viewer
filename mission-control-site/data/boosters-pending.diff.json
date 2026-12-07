@@ -1,7 +1,7 @@
 {
   "fromRevId": "1389993007",
   "toRevId": "1390115682",
-  "generatedAt": "2026-12-07T20:39:56.593Z",
+  "generatedAt": "2026-12-07T20:46:12.570Z",
   "changes": [
     {
       "sn": "B1095",
@@ -22,6 +22,10 @@
         "last": {
           "from": "2026-11-07",
           "to": "2026-12-07"
+        },
+        "flag": {
+          "from": "CONFLICT — OPEN: B1095 flight 9 date. Wikipedia row: Dec 6, 2026 (planned). SpaceX launches page and a fleet list: Dec 7, 2026. The flown count of 8 is not in dispute.",
+          "to": ""
         }
       }
     }
