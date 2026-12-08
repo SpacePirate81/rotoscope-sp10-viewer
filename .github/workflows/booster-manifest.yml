@@ -11,9 +11,15 @@
 # A commit that only adds boosters-accept.request does not start pages.yml.
 name: Booster manifest
 
+# Changing this cron re-registers the schedule. Minute 43 stays off the top of the hour,
+# when GitHub may drop scheduled runs under load.
+concurrency:
+  group: booster-manifest
+  cancel-in-progress: false
+
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '43 * * * *'
   push:
     branches:
       - main
