@@ -1,31 +1,45 @@
 {
-  "fromRevId": "1389993007",
-  "toRevId": "1390115682",
-  "generatedAt": "2026-12-07T20:46:12.570Z",
+  "fromRevId": "1390115682",
+  "toRevId": "1390568201",
+  "generatedAt": "2026-12-10T11:34:18.191Z",
   "changes": [
+    {
+      "sn": "B1080",
+      "kind": "changed",
+      "fields": {
+        "status": {
+          "from": "Active",
+          "to": "Active, launch assigned"
+        }
+      }
+    },
+    {
+      "sn": "B1081",
+      "kind": "changed",
+      "fields": {
+        "status": {
+          "from": "Active",
+          "to": "Active, launch assigned"
+        }
+      }
+    },
     {
       "sn": "B1095",
       "kind": "changed",
       "fields": {
         "status": {
-          "from": "Active, launch assigned",
-          "to": "Active"
-        },
-        "description": {
-          "from": "8 flights, last USSF-432, Nov 7, OCISLY",
-          "to": "9 flights, last OneWeb #21, Dec 7, LZ-4"
-        },
-        "flights": {
-          "from": 8,
-          "to": 9
-        },
-        "last": {
-          "from": "2026-11-07",
-          "to": "2026-12-07"
-        },
-        "flag": {
-          "from": "CONFLICT — OPEN: B1095 flight 9 date. Wikipedia row: Dec 6, 2026 (planned). SpaceX launches page and a fleet list: Dec 7, 2026. The flown count of 8 is not in dispute.",
-          "to": ""
+          "from": "Active",
+          "to": "Active, launch assigned"
+        }
+      }
+    },
+    {
+      "sn": "B1103",
+      "kind": "changed",
+      "fields": {
+        "status": {
+          "from": "Active",
+          "to": "Active, launch assigned"
         }
       }
     }
