@@ -1,7 +1,7 @@
 {
   "fromRevId": "1390115682",
-  "toRevId": "1390568201",
-  "generatedAt": "2026-12-10T11:34:18.191Z",
+  "toRevId": "1390965714",
+  "generatedAt": "2026-12-11T22:24:22.345Z",
   "changes": [
     {
       "sn": "B1080",
@@ -30,6 +30,28 @@
         "status": {
           "from": "Active",
           "to": "Active, launch assigned"
+        }
+      }
+    },
+    {
+      "sn": "B1097",
+      "kind": "changed",
+      "fields": {
+        "status": {
+          "from": "Active, launch assigned",
+          "to": "Active"
+        },
+        "description": {
+          "from": "14 flights, last NROL-136, Nov 22, LZ-4",
+          "to": "15 flights, last NROL-53, Dec 11, LZ-4"
+        },
+        "flights": {
+          "from": 14,
+          "to": 15
+        },
+        "last": {
+          "from": "2026-11-22",
+          "to": "2026-12-11"
         }
       }
     },
