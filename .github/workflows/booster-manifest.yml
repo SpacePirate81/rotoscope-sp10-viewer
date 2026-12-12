@@ -187,6 +187,20 @@ jobs:
           dest=spikes/sp10-viewer/site/mission-control
           mkdir -p "$dest/data" "$dest/fonts"
           cp -a "$src/index.html" "$dest/index.html"
+          cp -a "$src/mission-control.webmanifest" "$dest/mission-control.webmanifest"
+          cp -a \
+            "$src/favicon.ico" \
+            "$src/favicon-16.png" \
+            "$src/favicon-32.png" \
+            "$src/favicon-48.png" \
+            "$src/apple-touch-icon.png" \
+            "$src/icon-192.png" \
+            "$src/icon-512.png" \
+            "$src/icon-192-maskable.png" \
+            "$src/icon-512-maskable.png" \
+            "$src/mission-control-icon.svg" \
+            "$src/mission-control-icon-small.svg" \
+            "$dest/"
           cp -a "$src/data/"*.json "$dest/data/"
           cp -a "$src/fonts/"*.woff2 "$dest/fonts/"
           echo "Mission Control files staged for Pages:"
