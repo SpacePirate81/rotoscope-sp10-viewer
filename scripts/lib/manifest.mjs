@@ -2,8 +2,13 @@
  * Falcon 9 first-stage booster manifest.
  * Port of the Dec 7 Wikipedia parse (rev 1389993007): four tables,
  * rowspans resolved, one row per booster, first-flight order.
- * No network and no secrets. The hourly job never writes the accepted file.
+ * No network and no secrets.
+ * The hourly job writes the accepted file only after the sanity check
+ * calls the diff a clean launch or assignment update. Anything suspicious
+ * is held in the pending files for Sprucc.
  */
+
+import { assessManifestUpdate } from './sanity.mjs'
 
 export const LICENSE = 'CC BY-SA 4.0'
 export const SOURCE_URL =
@@ -601,6 +606,140 @@ export function diffBoosters(before, after) {
   return changes
 }
 
+export function buildAcceptedManifest(pending, acceptedAt) {
+  return {
+    wikipediaRevId: String(pending.wikipediaRevId),
+    wikipediaRevAt: pending.wikipediaRevAt,
+    acceptedAt,
+    license: pending.license || LICENSE,
+    sourceUrl: pending.sourceUrl || SOURCE_URL,
+    boosters: pending.boosters,
+  }
+}
+
+function pendingForDisk(parsed, holdReason) {
+  const pending = { ...parsed, acceptedAt: null }
+  delete pending.holdReason
+  if (holdReason) pending.holdReason = holdReason
+  return pending
+}
+
+async function publishCleanUpdate(io, { revision, previous, parsed, changes }) {
+  const now = io.now()
+  const accepted = buildAcceptedManifest(parsed, now)
+  await io.writeAccepted(accepted)
+  await io.appendAcceptRecord({
+    acceptedAt: now,
+    wikipediaRevId: accepted.wikipediaRevId,
+    wikipediaRevAt: accepted.wikipediaRevAt,
+    boosters: accepted.boosters.length,
+    note: 'auto-published: clean launch update',
+  })
+  await io.writePending(pendingForDisk(parsed))
+  await io.writeDiff({
+    fromRevId: previous?.wikipediaRevId ?? null,
+    toRevId: accepted.wikipediaRevId,
+    generatedAt: now,
+    changes,
+    held: false,
+  })
+  await io.writeState({
+    lastSeenRevId: accepted.wikipediaRevId,
+    lastSeenRevAt: parsed.wikipediaRevAt || revision.timestamp,
+    updatedAt: now,
+    note: 'auto-published clean launch update',
+  })
+  return {
+    exitCode: 0,
+    action: 'published',
+    wrote: ['accepted', 'log', 'pending', 'diff', 'state'],
+    changeCount: changes.length,
+  }
+}
+
+async function holdForReview(io, { revision, previous, parsed, changes, reasons }) {
+  const now = io.now()
+  const holdReason = reasons.join('; ')
+  const revId = String(parsed?.wikipediaRevId || revision.id)
+  const revAt = parsed?.wikipediaRevAt || revision.timestamp
+  const pending = parsed
+    ? pendingForDisk(parsed, holdReason)
+    : {
+        wikipediaRevId: revId,
+        wikipediaRevAt: revAt,
+        acceptedAt: null,
+        license: LICENSE,
+        sourceUrl: SOURCE_URL,
+        boosters: [],
+        holdReason,
+      }
+  await io.writePending(pending)
+  await io.writeDiff({
+    fromRevId: previous?.wikipediaRevId ?? null,
+    toRevId: revId,
+    generatedAt: now,
+    changes,
+    held: true,
+    holdReason,
+  })
+  await io.writeState({
+    lastSeenRevId: revId,
+    lastSeenRevAt: revAt,
+    updatedAt: now,
+    note: `held for review: ${holdReason}`,
+  })
+  return {
+    exitCode: 0,
+    action: 'pending',
+    wrote: ['pending', 'diff', 'state'],
+    changeCount: changes.length,
+    holdReason,
+  }
+}
+
+function seenRevision(parsed, diff, revision) {
+  return {
+    id: String(parsed?.wikipediaRevId || diff?.toRevId || revision.id),
+    timestamp: parsed?.wikipediaRevAt || revision.timestamp,
+  }
+}
+
+/**
+ * A pending diff written before the sanity check has no `held` flag.
+ * Recheck it once: publish when it is a clean launch, otherwise stamp the
+ * hold reason so the next same-revision run leaves it alone.
+ * A diff already marked held stays held until Sprucc accepts it or Wikipedia moves.
+ */
+async function recheckUnstampedPending(io, { accepted, pending, diff, revision }) {
+  if (!diff || diff.held === true) return null
+  if (!diff.toRevId) return null
+  if (String(accepted?.wikipediaRevId || '') === String(diff.toRevId)) return null
+  if (!pending?.boosters?.length) return null
+  const changes = diffBoosters(accepted?.boosters ?? [], pending.boosters)
+  if (changes.length === 0) return null
+  const verdict = assessManifestUpdate({
+    previous: accepted?.boosters ?? [],
+    next: pending.boosters,
+    changes,
+  })
+  const priorRevision = seenRevision(pending, diff, revision)
+  if (verdict.publish) {
+    return publishCleanUpdate(io, {
+      revision: priorRevision,
+      previous: accepted,
+      parsed: pending,
+      changes,
+    })
+  }
+  return holdForReview(io, {
+    revision: priorRevision,
+    previous: accepted,
+    parsed: pending,
+    changes,
+    reasons: verdict.reasons,
+  })
+}
+
 export async function runHourly(io) {
   const revision = await io.fetchLatestRevision()
   const revId = String(revision.id)
@@ -609,21 +748,31 @@ export async function runHourly(io) {
   const lastSeen = state?.lastSeenRevId || accepted?.wikipediaRevId || null
   if (lastSeen && revId === String(lastSeen)) {
     const pending = io.readPending ? await io.readPending() : null
+    const diff = io.readDiff ? await io.readDiff() : null
     if (!pendingNeedsFlagRefresh(pending)) {
+      const replay = await recheckUnstampedPending(io, { accepted, pending, diff, revision })
+      if (replay) return replay
       return { exitCode: 0, action: 'unchanged', wrote: [] }
     }
   }
 
   const html = await io.fetchParseHtml(revId)
-  const parsed = parseBoostersFromHtml(html, {
-    wikipediaRevId: revId,
-    wikipediaRevAt: revision.timestamp,
-    acceptedAt: null,
-  })
-  if (accepted?.boosters && parsed.boosters.length < accepted.boosters.length) {
-    throw new Error(
-      `Refusing to publish: booster count dropped from ${accepted.boosters.length} to ${parsed.boosters.length}`,
-    )
+  let parsed
+  try {
+    parsed = parseBoostersFromHtml(html, {
+      wikipediaRevId: revId,
+      wikipediaRevAt: revision.timestamp,
+      acceptedAt: null,
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'parse failed'
+    return holdForReview(io, {
+      revision,
+      previous: accepted,
+      parsed: null,
+      changes: [],
+      reasons: [`broken parse: ${message}`],
+    })
   }
 
   const changes = diffBoosters(accepted?.boosters ?? [], parsed.boosters)
@@ -638,25 +787,21 @@ export async function runHourly(io) {
     return { exitCode: 0, action: 'rev-only', wrote: ['state'] }
   }
 
-  await io.writePending(parsed)
-  await io.writeDiff({
-    fromRevId: accepted?.wikipediaRevId ?? null,
-    toRevId: revId,
-    generatedAt: now,
+  const verdict = assessManifestUpdate({
+    previous: accepted?.boosters ?? [],
+    next: parsed.boosters,
     changes,
   })
-  await io.writeState({
-    lastSeenRevId: revId,
-    lastSeenRevAt: revision.timestamp,
-    updatedAt: now,
-    note: 'row changes held in pending',
-  })
-  return {
-    exitCode: 0,
-    action: 'pending',
-    wrote: ['pending', 'diff', 'state'],
-    changeCount: changes.length,
+  if (!verdict.publish) {
+    return holdForReview(io, {
+      revision,
+      previous: accepted,
+      parsed,
+      changes,
+      reasons: verdict.reasons,
+    })
   }
+  return publishCleanUpdate(io, { revision, previous: accepted, parsed, changes })
 }
 
 export async function runAccept(io) {
@@ -665,14 +810,7 @@ export async function runAccept(io) {
     throw new Error('No pending booster manifest to accept')
   }
   const acceptedAt = io.now()
-  const accepted = {
-    wikipediaRevId: String(pending.wikipediaRevId),
-    wikipediaRevAt: pending.wikipediaRevAt,
-    acceptedAt,
-    license: pending.license || LICENSE,
-    sourceUrl: pending.sourceUrl || SOURCE_URL,
-    boosters: pending.boosters,
-  }
+  const accepted = buildAcceptedManifest(pending, acceptedAt)
   await io.writeAccepted(accepted)
   const record = {
     acceptedAt,
@@ -681,6 +819,23 @@ export async function runAccept(io) {
     boosters: accepted.boosters.length,
   }
   await io.appendAcceptRecord(record)
+  if (io.writePending) await io.writePending(pendingForDisk(pending))
+  if (io.readDiff && io.writeDiff) {
+    const diff = await io.readDiff()
+    if (diff) {
+      const next = { ...diff, held: false }
+      delete next.holdReason
+      await io.writeDiff(next)
+    }
+  }
+  if (io.readState && io.writeState) {
+    const state = (await io.readState()) ?? {}
+    await io.writeState({
+      ...state,
+      updatedAt: acceptedAt,
+      note: `accepted revision ${accepted.wikipediaRevId}`,
+    })
+  }
   return { accepted, record }
 }
 

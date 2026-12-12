@@ -6,6 +6,9 @@ on:
       - main
     paths-ignore:
       - mission-control-site/data/boosters-accept.request
+      # An external scheduler commits this file to start booster-manifest.yml.
+      # It is not a site change. That workflow deploys Pages when a manifest publishes.
+      - mission-control-site/data/boosters-check.trigger
   workflow_dispatch:
 
 permissions:

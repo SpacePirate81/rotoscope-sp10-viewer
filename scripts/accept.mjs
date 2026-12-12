@@ -1,6 +1,7 @@
 /**
  * Accept gate: copy pending JSON onto the accepted file and stamp acceptedAt.
- * The hourly job cannot do this. The page reads only the accepted file.
+ * Hourly auto-publish uses the same manifest shape. This script is the manual gate.
+ * The page reads only the accepted file.
  *
  *   node scripts/accept.mjs
  */
@@ -24,6 +25,11 @@ export function createAcceptIo(dataDir) {
       return process.env.BOOSTER_NOW || new Date().toISOString().replace('.000Z', 'Z')
     },
     readPending: () => readJson(paths.pending),
+    writePending: (value) => writeJson(paths.pending, value),
+    readDiff: () => readJson(paths.diff),
+    writeDiff: (value) => writeJson(paths.diff, value),
+    readState: () => readJson(paths.state),
+    writeState: (value) => writeJson(paths.state, value),
     writeAccepted: (value) => writeJson(paths.accepted, value),
     async appendAcceptRecord(record) {
       const log = (await readJson(paths.log)) ?? []
