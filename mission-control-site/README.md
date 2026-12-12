@@ -1,6 +1,6 @@
 # Mission Control
 
-Static Falcon 9 booster manifest. The Pages workflow copies `index.html`, `data/*.json`, and `fonts/*.woff2` into the published site at `mission-control/`.
+Static Falcon 9 booster manifest. The Pages workflow copies `index.html`, `mission-control.webmanifest`, the Tracking Scope icons, `data/*.json`, and `fonts/*.woff2` into the published site at `mission-control/`.
 
 Live: https://spacepirate81.github.io/rotoscope-sp10-viewer/mission-control/
 
