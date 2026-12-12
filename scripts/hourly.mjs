@@ -1,8 +1,10 @@
 /**
  * Hourly Wikipedia check.
- * Same revision id: exit 0, write nothing.
- * New id with no booster-row changes: write nothing that this workflow commits.
- * Row changes: write pending JSON and a row diff. Never write accepted JSON.
+ * Same revision id: exit 0, unless a pending diff was never sanity-checked.
+ * New id with no booster-row changes: write state only.
+ * Clean launch or assignment update: write the accepted manifest and the log.
+ * Suspicious, broken, or unusually large update: write pending JSON and a
+ * row diff with holdReason, and leave the accepted file alone.
  *
  *   node scripts/hourly.mjs
  */
@@ -52,9 +54,16 @@ export async function createHourlyIo(dataDir) {
     readState: () => readJson(paths.state),
     readAccepted: () => readJson(paths.accepted),
     readPending: () => readJson(paths.pending),
+    readDiff: () => readJson(paths.diff),
     writeState: (value) => writeJson(paths.state, value),
     writePending: (value) => writeJson(paths.pending, value),
     writeDiff: (value) => writeJson(paths.diff, value),
+    writeAccepted: (value) => writeJson(paths.accepted, value),
+    async appendAcceptRecord(record) {
+      const log = (await readJson(paths.log)) ?? []
+      log.push(record)
+      await writeJson(paths.log, log)
+    },
   }
 }
 
